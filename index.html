@@ -4,164 +4,198 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>F95Zone Image Proxy</title>
+    <meta name="referrer" content="no-referrer">
     <style>
         body {
             margin: 0;
-            padding: 20px;
-            font-family: Arial, sans-serif;
-            background-color: #f0f0f0;
+            padding: 0;
+            background: #000;
         }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            text-align: center;
-        }
-        .image-container {
-            margin: 20px 0;
-            padding: 20px;
-            background: white;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        .proxy-image {
-            max-width: 100%;
-            height: auto;
-            border-radius: 4px;
+        img {
+            max-width: 100vw;
+            max-height: 100vh;
+            object-fit: contain;
         }
         .error {
             color: red;
+            background: white;
             padding: 20px;
-            background: #ffebee;
-            border-radius: 4px;
-            margin: 20px 0;
-        }
-        .loading {
-            color: #666;
-            padding: 20px;
+            font-family: monospace;
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <h1>F95Zone Image Proxy</h1>
-        <div id="content">
-            <div class="loading">Loading image...</div>
-        </div>
-    </div>
-
     <script>
         // Get image URL from query parameter
         function getImageUrl() {
             const urlParams = new URLSearchParams(window.location.search);
-            const imageUrl = urlParams.get('url') || urlParams.get('');
-            return imageUrl;
+            return urlParams.get('url') || '';
         }
 
-        // Set cookies for F95Zone
-        function setCookies() {
-            // Set the cookies from your browser
-            document.cookie = "__ddg1_=AIGKxVRf5Nvtdi5eK5CI; domain=.f95zone.to; path=/; expires=Fri, 10 Aug 2026 08:33:42 GMT";
-            document.cookie = "__ddg10_=1758912907; domain=.f95zone.to; path=/; expires=Thu, 21 Aug 2026 19:51:35 GMT";
-            document.cookie = "__ddg8_=RWMptIPAYe1BnzY7; domain=.f95zone.to; path=/; expires=Thu, 21 Aug 2026 19:51:35 GMT";
-            document.cookie = "__ddg9_=104.28.227.206; domain=.f95zone.to; path=/; expires=Thu, 21 Aug 2026 19:51:35 GMT";
-            document.cookie = "_ga=GA1.1.1237195810.1754814839; domain=.f95zone.to; path=/; expires=Fri, 31 Oct 2026 18:54:31 GMT";
-            document.cookie = "_ga_HE9XJLVKML=GS2.1.s1758910490$o12$g1$t1758912871$j60$l0$h0; domain=.f95zone.to; path=/; expires=Fri, 31 Oct 2026 18:54:31 GMT";
-            document.cookie = "_gid=GA1.2.282413006.1758910491; domain=.f95zone.to; path=/; expires=Fri, 27 Sep 2025 18:54:31 GMT";
+        // Log function for debugging
+        function log(message, type = 'info') {
+            console.log(`[${type.toUpperCase()}] ${new Date().toISOString()}: ${message}`);
         }
 
-        // Load and display image
-        async function loadImage() {
+        // Main function to load and display image
+        function loadImage() {
             const imageUrl = getImageUrl();
-            const contentDiv = document.getElementById('content');
-
+            
+            log(`Starting image proxy for: ${imageUrl}`);
+            
             if (!imageUrl) {
-                contentDiv.innerHTML = '<div class="error">No image URL provided. Use: ?url=https://attachments.f95zone.to/...</div>';
+                const error = 'No image URL provided. Usage: ?url=https://attachments.f95zone.to/...';
+                log(error, 'error');
+                document.body.innerHTML = `<div class="error">${error}</div>`;
                 return;
             }
 
             if (!imageUrl.includes('attachments.f95zone.to')) {
-                contentDiv.innerHTML = '<div class="error">Invalid image URL. Only F95Zone attachments are supported.</div>';
+                const error = 'Invalid domain. Only F95Zone attachments supported.';
+                log(error, 'error');
+                document.body.innerHTML = `<div class="error">${error}</div>`;
                 return;
             }
 
-            try {
-                // Set cookies first
-                setCookies();
-
-                // Create image element with proper headers
-                const img = new Image();
-                img.crossOrigin = 'anonymous';
-                img.referrerPolicy = 'no-referrer';
+            log('Creating image element with no-referrer policy');
+            
+            // Create image element
+            const img = document.createElement('img');
+            img.referrerPolicy = 'no-referrer';
+            img.crossOrigin = 'anonymous';
+            
+            img.onload = function() {
+                log('✅ Image loaded successfully');
+                // Clear body and show just the image
+                document.body.innerHTML = '';
+                document.body.appendChild(img);
+            };
+            
+            img.onerror = function(event) {
+                log('❌ Direct image load failed, trying alternative methods', 'error');
+                log(`Error event: ${JSON.stringify({
+                    type: event.type,
+                    target: event.target.tagName,
+                    src: event.target.src
+                })}`, 'error');
                 
-                img.onload = function() {
-                    contentDiv.innerHTML = `
-                        <div class="image-container">
-                            <img src="${imageUrl}" alt="F95Zone Image" class="proxy-image" referrerpolicy="no-referrer" crossorigin="anonymous">
-                            <p><small>Original URL: ${imageUrl}</small></p>
-                        </div>
-                    `;
-                };
-
-                img.onerror = function() {
-                    // If direct loading fails, try with fetch and blob
-                    fetchImageWithHeaders(imageUrl, contentDiv);
-                };
-
-                img.src = imageUrl;
-
-            } catch (error) {
-                contentDiv.innerHTML = `<div class="error">Error loading image: ${error.message}</div>`;
-            }
+                // Try Method 2: Fetch with custom headers
+                tryFetchMethod(imageUrl);
+            };
+            
+            // Set the image source to trigger loading
+            img.src = imageUrl;
+            log(`Set image src to: ${imageUrl}`);
         }
 
-        // Fallback method using fetch with proper headers
-        async function fetchImageWithHeaders(imageUrl, contentDiv) {
+        // Alternative method using fetch
+        async function tryFetchMethod(imageUrl) {
+            log('Trying fetch method with custom headers');
+            
             try {
                 const response = await fetch(imageUrl, {
                     method: 'GET',
+                    mode: 'cors',
+                    cache: 'no-cache',
+                    referrerPolicy: 'no-referrer',
                     headers: {
-                        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
-                        'Accept-Encoding': 'gzip, deflate, br, zstd',
-                        'Accept-Language': 'en-PK,en;q=0.9,ur-PK;q=0.8,ur;q=0.7,en-GB;q=0.6,en-US;q=0.5',
-                        'Cache-Control': 'max-age=0',
-                        'Connection': 'keep-alive',
-                        'DNT': '1',
-                        'Host': 'attachments.f95zone.to',
-                        'Sec-CH-UA': '"Chromium";v="140", "Not=A?Brand";v="24", "Google Chrome";v="140"',
-                        'Sec-CH-UA-Mobile': '?0',
-                        'Sec-CH-UA-Platform': '"Windows"',
-                        'Sec-Fetch-Dest': 'document',
-                        'Sec-Fetch-Mode': 'navigate',
-                        'Sec-Fetch-Site': 'none',
-                        'Sec-Fetch-User': '?1',
-                        'Upgrade-Insecure-Requests': '1',
-                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
-                        'Cookie': '__ddg1_=AIGKxVRf5Nvtdi5eK5CI; _gid=GA1.2.282413006.1758910491; __ddg9_=104.28.227.206; _ga_HE9XJLVKML=GS2.1.s1758910490$o12$g1$t1758912871$j60$l0$h0; _ga=GA1.1.1237195810.1754814839; __ddg8_=RWMptIPAYe1BnzY7; __ddg10_=1758912907'
-                    },
-                    referrerPolicy: 'no-referrer'
+                        'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+                        'Accept-Language': 'en-US,en;q=0.9',
+                        'Sec-Fetch-Dest': 'image',
+                        'Sec-Fetch-Mode': 'cors',
+                        'Sec-Fetch-Site': 'cross-site',
+                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+                    }
                 });
-
-                if (response.ok) {
-                    const blob = await response.blob();
-                    const objectURL = URL.createObjectURL(blob);
-                    
-                    contentDiv.innerHTML = `
-                        <div class="image-container">
-                            <img src="${objectURL}" alt="F95Zone Image" class="proxy-image">
-                            <p><small>Original URL: ${imageUrl}</small></p>
-                            <p><small>Loaded via proxy with proper headers</small></p>
-                        </div>
-                    `;
-                } else {
-                    contentDiv.innerHTML = `<div class="error">Failed to load image. Status: ${response.status}</div>`;
+                
+                log(`Fetch response status: ${response.status} ${response.statusText}`);
+                log(`Response headers: ${JSON.stringify(Object.fromEntries(response.headers.entries()))}`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
                 }
+                
+                const blob = await response.blob();
+                log(`✅ Fetched blob, size: ${blob.size} bytes, type: ${blob.type}`);
+                
+                const objectURL = URL.createObjectURL(blob);
+                const img = document.createElement('img');
+                
+                img.onload = function() {
+                    log('✅ Blob image loaded successfully');
+                    document.body.innerHTML = '';
+                    document.body.appendChild(img);
+                    // Clean up object URL
+                    URL.revokeObjectURL(objectURL);
+                };
+                
+                img.onerror = function() {
+                    log('❌ Blob image load failed', 'error');
+                    tryIframeMethod(imageUrl);
+                };
+                
+                img.src = objectURL;
+                
             } catch (error) {
-                contentDiv.innerHTML = `<div class="error">Error fetching image: ${error.message}</div>`;
+                log(`❌ Fetch failed: ${error.message}`, 'error');
+                log(`Full error: ${JSON.stringify(error, Object.getOwnPropertyNames(error))}`, 'error');
+                tryIframeMethod(imageUrl);
             }
         }
 
-        // Load image when page loads
-        window.addEventListener('load', loadImage);
+        // Last resort: iframe method
+        function tryIframeMethod(imageUrl) {
+            log('Trying iframe method as last resort');
+            
+            const iframe = document.createElement('iframe');
+            iframe.style.width = '100vw';
+            iframe.style.height = '100vh';
+            iframe.style.border = 'none';
+            iframe.referrerPolicy = 'no-referrer';
+            
+            // Create HTML content for iframe that loads the image
+            const iframeContent = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta name="referrer" content="no-referrer">
+                    <style>
+                        body { margin: 0; padding: 0; background: #000; }
+                        img { max-width: 100vw; max-height: 100vh; object-fit: contain; }
+                    </style>
+                </head>
+                <body>
+                    <img src="${imageUrl}" referrerpolicy="no-referrer">
+                </body>
+                </html>
+            `;
+            
+            iframe.onload = function() {
+                log('✅ Iframe loaded');
+            };
+            
+            iframe.onerror = function() {
+                log('❌ All methods failed', 'error');
+                document.body.innerHTML = '<div class="error">All image loading methods failed. Check console for details.</div>';
+            };
+            
+            // Use data URL to avoid CORS issues
+            iframe.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(iframeContent);
+            
+            document.body.innerHTML = '';
+            document.body.appendChild(iframe);
+        }
+
+        // Start when page loads
+        window.addEventListener('load', function() {
+            log('Page loaded, starting image proxy');
+            loadImage();
+        });
+
+        // Also log any unhandled errors
+        window.addEventListener('error', function(event) {
+            log(`Unhandled error: ${event.error ? event.error.message : event.message}`, 'error');
+        });
     </script>
 </body>
 </html>
